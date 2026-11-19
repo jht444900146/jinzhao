@@ -1,0 +1,38 @@
+# HarmonyOS / DevEco build output
+entry/build/
+build/
+.hvigor/
+.hvigor-user-home/
+.hvigor-ws/
+**/intermediates/
+**/generated/
+**/outputs/
+*.hap
+*.hsp
+*.app
+*.har
+
+# cross-compiled dependencies and toolchains (not source)
+ohos-cross/
+deps/
+*-install/
+*.tar.zst
+
+# node / npm
+node_modules/
+npm-debug.log*
+pnpm-debug.log*
+
+# IDE / OS
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# local secrets
+.env
+.env.*
+*.pem
+*.key
+!.github/**/*.pem
