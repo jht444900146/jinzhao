@@ -1,0 +1,42 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Apply to the named Blender project after it declares the draw target.
+function(jinzhao_draw_sources)
+  if(NOT TARGET bf_draw OR NOT OHOS OR NOT WITH_OPENSUBDIV OR NOT WITH_GMP)
+    message(FATAL_ERROR "Expected the OHOS Blender target with OpenSubdiv and GMP")
+  endif()
+  get_target_property(draw_dir bf_draw SOURCE_DIR)
+  get_target_property(files bf_draw SOURCES)
+  set(old_files intern/draw_context.cc engines/eevee/eevee_instance.cc)
+  set(original_sums
+    6d310c0587a25acce59db2decb57908e9f3e898f78a5b176707164cf2c24d46e
+    1c1fe75b62e9975bf34c1faa33f1c78794a57e2db7d4ba7fbe56c8d68fc466a5)
+  set(overlay_sums
+    03495abaa468970403532003ea6088ea706cfeff52ac48e9407cdd56120b64e6
+    3240e23367494ddf5df2b677a7b7031844efb2e4a90f94b82a45edae8914660d)
+  foreach(rel before after IN ZIP_LISTS old_files original_sums overlay_sums)
+    get_filename_component(name "${rel}" NAME)
+    set(src "${draw_dir}/${rel}")
+    set(replacement "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/eevee/${name}")
+    file(SHA256 "${src}" old_hash)
+    file(SHA256 "${replacement}" new_hash)
+    if(NOT old_hash STREQUAL before OR NOT new_hash STREQUAL after)
+      message(FATAL_ERROR "Unexpected original or overlay for ${rel}")
+    endif()
+    list(FIND files "${rel}" idx)
+    if(idx EQUAL -1)
+      list(FIND files "${src}" idx)
+    endif()
+    if(idx EQUAL -1)
+      message(FATAL_ERROR "Expected original draw source ${rel}")
+    endif()
+    list(REMOVE_AT files ${idx})
+    list(INSERT files ${idx} "${replacement}")
+    get_filename_component(local_dir "${src}" DIRECTORY)
+    set_property(SOURCE "${replacement}" TARGET_DIRECTORY bf_draw APPEND
+                 PROPERTY INCLUDE_DIRECTORIES "${local_dir}")
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${src}" "${replacement}")
+    message(STATUS "0311 EEVEE cancellation source ${name} ${new_hash}")
+  endforeach()
+  set_property(TARGET bf_draw PROPERTY SOURCES "${files}")
+endfunction()
+cmake_language(DEFER CALL jinzhao_draw_sources)
