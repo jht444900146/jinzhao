@@ -1,0 +1,16 @@
+{
+  "string": [
+    {
+      "name": "module_desc",
+      "value": "三维网格建模工具"
+    },
+    {
+      "name": "EntryAbility_desc",
+      "value": "今朝3D 三维建模"
+    },
+    {
+      "name": "EntryAbility_label",
+      "value": "今朝3D"
+    }
+  ]
+}

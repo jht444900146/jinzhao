@@ -1,0 +1,134 @@
+{
+  "CMakeLists.txt": {
+    "port": "0daa8c88e10f12cbf843ae8e4f85f985471e2bf98e5a5cfd0e1cbc9d267e9b48",
+    "upstream": "4021698feb25fe1b8693327858b967c45260f3acbfd251e788ff6dac11196bb2"
+  },
+  "build_files/cmake/platform/platform_ohos.cmake": {
+    "port": "c358f5b60e59ba838baea4a7a739352b861dff05bde7c34fb6ce096316c875a5",
+    "upstream": null
+  },
+  "intern/clog/clog.c": {
+    "port": "0d17b72b7c380f6ebe843d3c390f11f786a0d1332c2bc452b4671ce8699cb51d",
+    "upstream": "fa15e61edb4171bd93dd78017eee5b176db145b070f765b14a434e576e5c6634"
+  },
+  "intern/ghost/CMakeLists.txt": {
+    "port": "3da846161c25417a153baf1b8b547f9e0a885041bf5674cd98bbff1dd96a2949",
+    "upstream": "02e40b9bce578b5eaf92755d868af621a97579495f370f03abb6921abb5ac320"
+  },
+  "intern/ghost/blender_ohos_api.h": {
+    "port": "810c58c24ad3a7207870a74e6874acf2eb888fc8bb9d74f401389ab9349219f1",
+    "upstream": null
+  },
+  "intern/ghost/intern/GHOST_ContextVK.cc": {
+    "port": "ddf311f242c3d4917795da7b427a7754bd3a3cfd813d42968f8d9fa2cfc014e0",
+    "upstream": "11fa2f44feba61b2a1c2ef768a07538477efe69ab6a7b571932bae7e2e42089d"
+  },
+  "intern/ghost/intern/GHOST_ContextVK.hh": {
+    "port": "bb2662d4528b8f96156937b7b44fdd1c85d92b6c585662256d85b98d6da5248e",
+    "upstream": "32224a68dea41761dd444ad5fa64bcef16cab3497b8e9107dc427e58d1dd8d1a"
+  },
+  "intern/ghost/intern/GHOST_ISystem.cc": {
+    "port": "ada0b30e2f9f1a466baea9309ae43c58caf324774d44dadbb05c47eaca4128ad",
+    "upstream": "b29f8526eacb65a49ebcb253f0657b3e327ed0b001996cf413189141caa6adfa"
+  },
+  "intern/ghost/intern/GHOST_ISystemPaths.cc": {
+    "port": "4a1f51edf7883a10141237f93a38f8863d593beb94cbe3beb2ea24ceeee8072a",
+    "upstream": "57d6326a91d81ce802a13af8900b4b09b1c3ab53cad1f6c70dbc1b1c567feed3"
+  },
+  "intern/ghost/intern/GHOST_SystemOHOS.cc": {
+    "port": "9ec8177c1194ac5b9822678f4f4ece8d817a0da3725ae7ecfd93a20c5cfbec42",
+    "upstream": null
+  },
+  "intern/ghost/intern/GHOST_SystemOHOS.hh": {
+    "port": "8235d80dbcfed59df6e83f432791266e63fe7e25267c04ffaef7629c41053ac9",
+    "upstream": null
+  },
+  "intern/ghost/intern/GHOST_SystemPathsOHOS.cc": {
+    "port": "e6b70e19e94231d8f80bdb0b136d52fc32c38299083ba8d174b5b1d350a70e74",
+    "upstream": null
+  },
+  "intern/ghost/intern/GHOST_SystemPathsOHOS.hh": {
+    "port": "2d36b9f23f0a6006648484f61afc719c27dd42c4d378f8dfdba5afc902674deb",
+    "upstream": null
+  },
+  "intern/ghost/intern/GHOST_WindowOHOS.cc": {
+    "port": "648113f49fdfd0302d6bfba195f7afb0b2cc74828b5bb1f6197598adde71817c",
+    "upstream": null
+  },
+  "intern/ghost/intern/GHOST_WindowOHOS.hh": {
+    "port": "047db4f677e3dc3cf70e2f9c41982c1abfb938860ddf8c1121d05571d42ab9d0",
+    "upstream": null
+  },
+  "intern/guardedalloc/intern/mallocn_intern.hh": {
+    "port": "2d5bf0df7b7437922af7a80b0ad81bffbf2a1dd5217d66f5198b195107730e94",
+    "upstream": "247196b8e3a1e0f9ee84c6c44ab7d3201629ba108953c5f70f1f566290199721"
+  },
+  "release/datafiles/userdef/userdef_default.c": {
+    "port": "3d702c415316252c146e14ec0a578c6a925db7ca48481060a7a7cbd819c4db2c",
+    "upstream": "75c175f7ee67f1f4848d8f24e30eaf24900a7ea22ce230d98593285c70cd237b"
+  },
+  "source/blender/CMakeLists.txt": {
+    "port": "7828a9ea0d13bc58ce68ce7368f385a853597c19599a7ac86dd45be98086ae31",
+    "upstream": "a5a81daf4b93853ab85cdbaf893aef29cbd0b14b65bcf70e40ea483a3cd0947c"
+  },
+  "source/blender/blenkernel/intern/scene.cc": {
+    "port": "fedbfd19195b5d33cad5df7b5ebb1b53ec04f2ab63fa1d4c4c6fac2776784ca4",
+    "upstream": "a04ecb5f9fa8e53af358a0a6f9de971a01c59c364315b04d88f527252a589fc1"
+  },
+  "source/blender/blenlib/BLI_winstuff.h": {
+    "port": "59a41ddb115768ae1819c80296756d064ce4abd7dde129d69fc567e212f07387",
+    "upstream": "43e3ad62bcb47a7c4de6217e49c1753bd08dbc583ce2efc18b615add093f51a5"
+  },
+  "source/blender/gpu/vulkan/vk_backend.cc": {
+    "port": "2ec8593f51f50f8f566e0dcdf806cc969ce58a1e2cfc867344b2b24aa62d4454",
+    "upstream": "501381beeb6b94a20dac0b4507c34699b56c7416ed17fc42796c2ba98355a8a3"
+  },
+  "source/blender/gpu/vulkan/vk_framebuffer.cc": {
+    "port": "9c6fa7ffeb361cee0f38a9f7a83e163928a87bbe61e9c3471fb842696ad813dd",
+    "upstream": "0f9acd8e24a08821d5b0533674ce389253b3845d735af3c7ae2050ddb92f523f"
+  },
+  "source/blender/gpu/vulkan/vk_pipeline_pool.cc": {
+    "port": "b1f9922d0bfb99d2fbd1fd6733ea0e609c2374181c83a98ab907d318fe3d4e2c",
+    "upstream": "3a8d876e5160afb494b35c5eced2bd0cde11fd51e1fa4d25482ff581ab3d027e"
+  },
+  "source/blender/gpu/vulkan/vk_shader.cc": {
+    "port": "b25211674f8fd8ea2a99c1fac6e0b9107968f507893dc34160ed3e329f66b055",
+    "upstream": "9ee9180cd30aca75030b5e6d0dfa628da104ddef70fb808d529f1ec31d9945c2"
+  },
+  "source/blender/gpu/vulkan/vk_shader_compiler.cc": {
+    "port": "2f9634fbdd8ff88108b8b75b8ce8e536ca31156d22555d62f9844c8a792d2d72",
+    "upstream": "c92e991556d57fa4c4262f4368d8fa9c3a06b70af140ea06f4fae161e495bb71"
+  },
+  "source/blender/makesdna/DNA_userdef_types.h": {
+    "port": "c1b7a216315cceb4f5234f66447e8a5bab2db8ba5dcb4ce927bee73ca6200bf8",
+    "upstream": "dd5e493f3d8767d884c0d36c186fdfdde6392723290aa1d3b1c1a5671cf75797"
+  },
+  "source/blender/makesdna/intern/CMakeLists.txt": {
+    "port": "2a3a8f38a486cf8cef07f9e8f082301cc3dd48016ca43ab273b6d6f4b2dc98fc",
+    "upstream": "54090aab882ebdd47f9436dad7c4005b5cf5680e5eac35520d751c1977aa2adc"
+  },
+  "source/blender/makesrna/intern/CMakeLists.txt": {
+    "port": "420c801f4443ae024b8fed3c7cb30e314c03539019d529ee9929ab97b0b7cc6b",
+    "upstream": "21032c9353762f232174b656aa91ead0f48bbb2b6b39dc0f1d4582a0685f9d7a"
+  },
+  "source/blender/python/intern/bpy_interface.cc": {
+    "port": "4588e962597bb4d2036f75c15120083558fdf3a73ac5b59a049cc8eecb788f9e",
+    "upstream": "9bbdbbeff4b92da9e7142c24298a8625fa7a8b3f8474382d4cceb50bf2b32f2c"
+  },
+  "source/blender/windowmanager/intern/wm_files.cc": {
+    "port": "f2f56f0aa63de6f40dc7aa7b76ea630416152cfe688e9ffe1cb29cb54cde6102",
+    "upstream": "7dc58f61744e5285ed2d8425515ed599c5f4537ea0faa85e4dc77b88f9b2fd4d"
+  },
+  "source/blender/windowmanager/intern/wm_init_exit.cc": {
+    "port": "20dcf4036edd1d2a915d62971bee5f415003ca2da054211bbfcd3fc4a458326f",
+    "upstream": "b073d31f888b64694c1a75f4dd654fef5f851916e69e9f860484cdcd1fe7c68d"
+  },
+  "source/creator/CMakeLists.txt": {
+    "port": "9106b0740e2ebc686f081c61eb2b5edbf60fbc815d7715333c2430c26133854c",
+    "upstream": "8e512b9fb2b43f6ee67b36a49996cf27908023410b4029d0c39b90ab0706e739"
+  },
+  "source/creator/creator.cc": {
+    "port": "516f4d79e046062e9efa4ee6d086ea745f3b721617c6e199f1816bec7011c541",
+    "upstream": "4817d7439095105672dbe08e50e9ea443f4e7e746ba9882378159a9be8c1a69b"
+  }
+}
