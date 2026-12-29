@@ -1,0 +1,160 @@
+{
+  "build": 1000087,
+  "devEco_files": 1706,
+  "engine_files": 13725,
+  "overlaid_sources": {
+    "intern/cycles/integrator/path_trace.cpp": "8274646ef06a5cf33456c6d7855d233fe26371c8b84007eac465e61f6113c291",
+    "intern/cycles/integrator/path_trace_tile.cpp": "cd9bb8c8be563e240e3ae6261c83e013d17850ac544034c2771d245de2d19919",
+    "intern/cycles/integrator/path_trace_work.cpp": "469ee51bfd7b505e904e726fb308226ec95c9a3d80658bab82ba0af07f867962",
+    "intern/cycles/integrator/path_trace_work.h": "ce9661c2151e9a3329dcb5db5576f2ee4c94da7aff5f88bb596ee7f0ba51e98e",
+    "intern/cycles/integrator/path_trace_work_cpu.cpp": "04b9c6f087c1ce75c96b1646392796abe9cfe09d60880d469f0b75ffd4b52051",
+    "intern/cycles/integrator/path_trace_work_gpu.cpp": "49dfc732f450b1879fe90170c193504029e93b86cd553fe2598e5602d9c5ad72",
+    "intern/cycles/scene/film.cpp": "b1aa036c24927ec15dbde387319d4e4be60d8acaa42796e82dd3cbbeab950dca",
+    "intern/cycles/session/session.cpp": "d824a7c3487e33830567ac34a085da1c96c6ef12fb7e446fc89be39bb4d38f40",
+    "intern/ghost/intern/GHOST_ContextVK.cc": "273d2d86fc2e5a6b2f6c322bb6b776623598f57fd371a2eb0f6c37ff8ccef23e",
+    "intern/ghost/intern/GHOST_SystemOHOS.cc": "6f3689955badc3ddda6885a3bb15772e9fe9c6641aa6c4e3f17dded8eaaa9006",
+    "intern/ghost/intern/GHOST_WindowOHOS.cc": "d3039fc30de396c0ad217e158d5d9cb227922a4b03a4b09236bb0d43ce44cfbf",
+    "source/blender/blenkernel/intern/appdir.cc": "b19457d49542e39d347b2dc83ccd56b7a2b748f68796257332df75024c3c4725",
+    "source/blender/blenkernel/intern/image.cc": "2c97ad6ef0027fc0d054938856ef90596e61232817f42b115f5c725443c18cb7",
+    "source/blender/blenkernel/intern/image_save.cc": "fd961ecf0eee71eb4e5d6e7fa90dda2dc9dea3f7e229139bf2091e4a335a94df",
+    "source/blender/blenkernel/intern/mesh_remesh_voxel.cc": "606611958aee819f1e3ad7d10077ccaf6b2e67b7c5f8c3e892a666a87b662a5d",
+    "source/blender/blenkernel/intern/packedFile.cc": "2f0129cdbd2c498054dc158163a0d328011ce8cc1ecec631bef2504318294c1d",
+    "source/blender/blenloader/intern/writefile.cc": "44c08fc0238462a7471fd02b83a09311ae56e1b4d2055238780dd8298f6853f2",
+    "source/blender/bmesh/operators/bmo_hull.cc": "2fb9fe946664255302d8b0b625bfc6ead618266835967b0991a2495dcfa302c0",
+    "source/blender/draw/engines/eevee/eevee_instance.cc": "3240e23367494ddf5df2b677a7b7031844efb2e4a90f94b82a45edae8914660d",
+    "source/blender/draw/intern/draw_context.cc": "8f5f51ef41f7743c4bc7aeb79e0b86c20d4c53e34e2e05f6a5d0c13bbd3aacff",
+    "source/blender/editors/interface/interface_icons.cc": "ef5f31abf399b5477b475a0c98fee2e0180a275676e2e11354031e3c5c61ebd4",
+    "source/blender/editors/mesh/editmesh_tools.cc": "2cc059e71d71d3e2e0955f10d9cd5084a4e78fc0124a59e7606f5fb82dd42a1c",
+    "source/blender/editors/object/object_remesh.cc": "c2dd0f5139dd27822750f897a3d8918f747582ef86e72f23d40eb2191d0f686f",
+    "source/blender/editors/space_file/file_ops.cc": "c3631c1c0f71f8b507527fb25400ed8e4d27225a820bf29ef247769282f73792",
+    "source/blender/editors/space_file/fsmenu_system.cc": "ecf4f0f083afba78acbe2d3929b9e1ba8b022f93a54fdfd32e2239387c6e796d",
+    "source/blender/editors/space_image/image_ops.cc": "5806483e8da53e4edfa98f1f3891b38cd93db8f582a394f752b2590473371b17",
+    "source/blender/gpu/vulkan/render_graph/nodes/vk_pipeline_data.cc": "537b81e342f45e5d04118800799df5ec99f0333d015b21bc38a092b2450cc5ba",
+    "source/blender/gpu/vulkan/render_graph/vk_scheduler.cc": "213c9fc92d544ef1da6abd99211ab7a27ba5e0e4705261582cdc4084e53dd80f",
+    "source/blender/gpu/vulkan/vk_backend.cc": "d741e3d8a288137a9ccd03ccaa1d01eb782e52767b4a35f7b9845fcc42f07b88",
+    "source/blender/gpu/vulkan/vk_batch.cc": "33eb6a180db6c5adf1dff403404c9a4dd53019ca8b34eb71dd24ce1a48e9410e",
+    "source/blender/gpu/vulkan/vk_buffer.cc": "60d4159e4ff42c8fbed32207a462dd54364e52d8c7778cbcc935f836ab57bd98",
+    "source/blender/gpu/vulkan/vk_buffer.hh": "e6aee2e4193aba46c3dc5d4bd32c72ece4422d71617abdf077bcb8c1337d04b7",
+    "source/blender/gpu/vulkan/vk_context.cc": "8402ca4b3db0862e488e3b2c5acb9cabf21cb711029a3c3cc30c3a99859e1ac6",
+    "source/blender/gpu/vulkan/vk_context.hh": "e3b9013c54cac6a268436f79a265264a0245bfbfdfe63edcaa4bbcb174be0198",
+    "source/blender/gpu/vulkan/vk_data_conversion.cc": "96e5e050276560355453a166832f9f41c91af3b61922c4b99d47f1c9ff5aad9f",
+    "source/blender/gpu/vulkan/vk_device.cc": "a5284a21bd80621a8ab2b35cc91c7b308a098db18ed47232a4439ebdc0fcf452",
+    "source/blender/gpu/vulkan/vk_device.hh": "d8d6de00cd6af2cf3f106c707f89e57272f94c6d94e1bcd24bc7e23b99ae1174",
+    "source/blender/gpu/vulkan/vk_device_submission.cc": "1e4cfe62ae2a0aa93ad4e10ad054d4b3c6780e25523710cbdbc6cf6c117dcd42",
+    "source/blender/gpu/vulkan/vk_immediate.cc": "10199567ed0f3da4909cacef5857bdfeba30508e10d0e27160c10f68a30cfcf4",
+    "source/blender/gpu/vulkan/vk_immediate.hh": "3bbda639d85d95971bff3843ed644d7da3431813a70902536f8c1961dab5ec0c",
+    "source/blender/gpu/vulkan/vk_index_buffer.cc": "12ba7997b9470cc920600e9f2ab94d9a88081feb2badc656926cc743af610ea4",
+    "source/blender/gpu/vulkan/vk_pipeline_pool.cc": "7ce2aa50f18fe78a834c889f7e6ddd9dd62866205d124d82b6598e08ffb12bfa",
+    "source/blender/gpu/vulkan/vk_pixel_buffer.cc": "3f7a8770c11c6d01a05d420abe7579e3d54d00be8fce3df011138a40f8484a55",
+    "source/blender/gpu/vulkan/vk_query.cc": "f0a89e57466c423a185f8e2fd5052be09f50f711ab42c97c0112c8f5261b7a4c",
+    "source/blender/gpu/vulkan/vk_resource_pool.cc": "d22d2629bb4351192badb5f6d52f47f008adb83a172ce76ca905c05b9880a5ec",
+    "source/blender/gpu/vulkan/vk_shader.cc": "dbe9261978c6d796ea99ce39d01fd860d4e714390f8d7227cf71eeeb63607027",
+    "source/blender/gpu/vulkan/vk_staging_buffer.cc": "70ee2367e5b36af16acf57754a13cb1aad4fa6ef5c57b52cd6ba97c443f7c10a",
+    "source/blender/gpu/vulkan/vk_storage_buffer.cc": "9ecf6be0706e09ec9f99b50b7350b0f6857a1910c2d5ce3130d8e0ad2ab16cda",
+    "source/blender/gpu/vulkan/vk_texture.cc": "734edb81bd2054bc4092c64b08078138cefa8dea8fd7e7701476ffb469124a00",
+    "source/blender/gpu/vulkan/vk_uniform_buffer.cc": "e5a759435fa84bbe9975cbdd7ad19e5e1a1155cbf477fdd7d924cd6b2bc96956",
+    "source/blender/gpu/vulkan/vk_vertex_attribute_object.cc": "58f70239f678dcfab43d545c8bd08312808c0a3885248104f5fd11a1a91459f7",
+    "source/blender/gpu/vulkan/vk_vertex_buffer.cc": "ecbb8d2239969267ceb72609efad4e9e3209a9d5b93c55abf88dee273e1930de",
+    "source/blender/imbuf/intern/oiio/openimageio_support.cc": "d4289d852ca6e72a2c8ad461a1b9ea4a5c35f52d8a4d6b08749275017d8eace5",
+    "source/blender/imbuf/intern/openexr/openexr_api.cpp": "3488bf2bb2bf27c90db41c6f3fe02cd872b13ba1484b6f7d6eee0a32b62b6ac9",
+    "source/blender/makesrna/intern/rna_image_api.cc": "bbfe2e5e3e2b1ed5012631284769f568fe4d096968773062ffb7b1133851f7ef",
+    "source/blender/python/intern/bpy.cc": "15a34482a65500f037b6573eeb78ae08cef814a65e1ec558bb9af9a9e4ddfbb3",
+    "source/blender/render/intern/pipeline.cc": "3a1f2f84c907bc15cf49b7f5c84344eb3bd870bd68d1da87e474c8602ff78e94",
+    "source/blender/render/intern/render_result.cc": "8d1fe865f6a398196f6a8d5f2830dc0dd37c3dade4308085c689342c7a8899bd",
+    "source/blender/windowmanager/intern/wm_event_system.cc": "fcd072b4b6bca2c7bacd5eee9defe18c16bf7e31fe109f5745365261055c61a6",
+    "source/blender/windowmanager/intern/wm_files.cc": "a22e19e36f6dc9d4d987f68fa98519ad6fd477fae45b534bea623f266132abe5",
+    "source/blender/windowmanager/intern/wm_operators.cc": "d55bebed7ba660110a24b061dea20f6cf5589b59b851d304ab429964a5389a3e",
+    "source/blender/windowmanager/intern/wm_platform_support.cc": "b90ff39d415ccdde68cc6f602aea857ea9a5979618176821c2827e28698cbfba",
+    "source/blender/windowmanager/intern/wm_playanim.cc": "02fa522f9cf79ceade3b9f418b7e3d6c64cdfd2ea87e9e8a3dab33a9e0a2e362",
+    "source/blender/windowmanager/intern/wm_splash_screen.cc": "cfbd54e4ab3c5de449e715a5f63e6f9dfa75e40352cba6629e25fd6e039ff252",
+    "source/blender/windowmanager/intern/wm_window.cc": "0feb9f427a83a877020b1cacee755c0724f20f245e049dd9e72ef407e9145eed",
+    "source/creator/creator.cc": "8332f9be9af052d069061d9bfe8c719968c4651326d292a69afb0feaf16e333c"
+  },
+  "vulkan_and_incremental_definitions": {
+    "intern/cycles/scene/film.cpp": [
+      "-DJINZHAO_CYCLES_NO_DENOISER=1"
+    ],
+    "source/blender/blenkernel/intern/mesh_remesh_voxel.cc": [
+      "-DWITH_QUADRIFLOW"
+    ],
+    "source/blender/blenkernel/intern/pointcache.cc": [
+      "-DWITH_BULLET"
+    ],
+    "source/blender/blenkernel/intern/rigidbody.cc": [
+      "-DWITH_BULLET"
+    ],
+    "source/blender/bmesh/intern/bmesh_opdefines.cc": [
+      "-DWITH_BULLET"
+    ],
+    "source/blender/bmesh/operators/bmo_hull.cc": [
+      "-DWITH_BULLET"
+    ],
+    "source/blender/editors/mesh/editmesh_tools.cc": [
+      "-DWITH_BULLET"
+    ],
+    "source/blender/editors/mesh/mesh_ops.cc": [
+      "-DWITH_BULLET"
+    ],
+    "source/blender/editors/physics/rigidbody_world.cc": [
+      "-DWITH_BULLET"
+    ],
+    "source/blender/gpu/vulkan/render_graph/vk_scheduler.cc": [
+      "-DJZ_SCHEDULE68_HOIST=0"
+    ],
+    "source/blender/gpu/vulkan/vk_buffer.cc": [
+      "-DJZ_INITIAL_SSBO85=0"
+    ],
+    "source/blender/gpu/vulkan/vk_data_conversion.cc": [
+      "-DJZ_ROWS82=2"
+    ],
+    "source/blender/gpu/vulkan/vk_immediate.cc": [
+      "-DJZ_ROWS82=2"
+    ],
+    "source/blender/gpu/vulkan/vk_index_buffer.cc": [
+      "-DJZ_INITIAL_SSBO85=0"
+    ],
+    "source/blender/gpu/vulkan/vk_pipeline_pool.cc": [
+      "-DJINZHAO_VK_CACHE_BUILD=1000087",
+      "-DJZ_ROWS82=2"
+    ],
+    "source/blender/gpu/vulkan/vk_pixel_buffer.cc": [
+      "-DJZ_INITIAL_SSBO85=0"
+    ],
+    "source/blender/gpu/vulkan/vk_storage_buffer.cc": [
+      "-DJZ_INITIAL_SSBO85=0"
+    ],
+    "source/blender/gpu/vulkan/vk_texture.cc": [
+      "-DJZ_ROWS82=2"
+    ],
+    "source/blender/gpu/vulkan/vk_uniform_buffer.cc": [
+      "-DJZ_INITIAL_SSBO85=0"
+    ],
+    "source/blender/gpu/vulkan/vk_vertex_buffer.cc": [
+      "-DJZ_INITIAL_SSBO85=0"
+    ],
+    "source/blender/ikplugin/intern/ikplugin_api.cc": [
+      "-DWITH_IK_SOLVER",
+      "-DWITH_IK_ITASC"
+    ],
+    "source/blender/ikplugin/intern/iksolver_plugin.cc": [
+      "-DWITH_IK_SOLVER",
+      "-DWITH_IK_ITASC"
+    ],
+    "source/blender/ikplugin/intern/itasc_plugin.cc": [
+      "-DWITH_IK_SOLVER",
+      "-DWITH_IK_ITASC"
+    ],
+    "source/blender/makesrna/intern/rna_rigidbody_gen.cc": [
+      "-DWITH_BULLET"
+    ],
+    "source/blender/modifiers/intern/MOD_skin.cc": [
+      "-DWITH_BULLET"
+    ],
+    "source/blender/nodes/geometry/nodes/node_geo_convex_hull.cc": [
+      "-DWITH_BULLET"
+    ],
+    "source/blender/python/intern/bpy_app_build_options.cc": [
+      "-DWITH_BULLET"
+    ]
+  }
+}
