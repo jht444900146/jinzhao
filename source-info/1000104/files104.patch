@@ -1,0 +1,1031 @@
+diff --git old/app/AppScope/app.json5 new/app/AppScope/app.json5
+index f998ed2..cc1b981 100644
+--- old/app/AppScope/app.json5
++++ new/app/AppScope/app.json5
+@@ -4,7 +4,7 @@
+     "icon": "$media:layered_image",
+     "label": "$string:app_name",
+     "vendor": "OHOS Lab",
+-    "versionCode": 1000087,
++    "versionCode": 1000104,
+     "versionName": "0.4.10"
+   }
+ }
+diff --git old/app/entry/src/main/cpp/napi_init.cpp new/app/entry/src/main/cpp/napi_init.cpp
+index 2cef4a0..730e905 100644
+--- old/app/entry/src/main/cpp/napi_init.cpp
++++ new/app/entry/src/main/cpp/napi_init.cpp
+@@ -22,6 +22,10 @@
+ #include <unordered_map>
+ #include <unordered_set>
+ #include <climits>
++#include <fcntl.h>
++#include <cerrno>
++#include <sys/stat.h>
++#include <unistd.h>
+ 
+ #undef  LOG_TAG
+ #define LOG_TAG "Jinzhao3D_NAPI"
+@@ -62,7 +66,9 @@ using FnDocumentHook = bool (*)(const char *, const char *);
+ using FnWindowCursorHook = void (*)(int, const void *, int);
+ static void host_window_cursor(int id, const void *window, int style);
+ 
++using FnProjectHook = int (*)(int, char *, size_t);
+ struct BlenderAPI2 {
++  void (*SetProjectHook)(FnProjectHook) = nullptr;
+   void (*SetDocumentHook)(FnDocumentHook) = nullptr;
+   void (*SetWindowCursorHook)(FnWindowCursorHook) = nullptr;
+   FnSetSubWindowHooks SetSubWindowHooks = nullptr; 
+@@ -116,6 +122,8 @@ static bool LoadBlenderCore() {
+     SYM2(OnResizeW,         FnOnResizeW,         "Blender_OnSurfaceResizeW");
+     extra.OnWindowDpiHint = reinterpret_cast<decltype(extra.OnWindowDpiHint)>(
+         dlsym(api.handle, "Blender_OnWindowDpiHint"));
++    extra.SetProjectHook = reinterpret_cast<decltype(extra.SetProjectHook)>(
++        dlsym(api.handle, "Blender_SetProjectHook"));
+     extra.SetDocumentHook = reinterpret_cast<decltype(extra.SetDocumentHook)>(
+         dlsym(api.handle, "Blender_SetDocumentHook"));
+     extra.SetWindowCursorHook = reinterpret_cast<decltype(extra.SetWindowCursorHook)>(
+@@ -499,6 +507,7 @@ static void RenderThreadMain() {
+     }
+ 
+     g_rc.inited = false;
++    if (g_blender2.SetProjectHook) g_blender2.SetProjectHook(nullptr);
+     if (g_blender2.SetDocumentHook) g_blender2.SetDocumentHook(nullptr);
+     if (g_blender2.SetWindowCursorHook) g_blender2.SetWindowCursorHook(nullptr);
+     if (g_blender.Exit) g_blender.Exit();
+@@ -940,7 +949,7 @@ static OH_NativeXComponent_MouseEvent_Callback g_common_mouse_cbk = {
+     OnAnyMouse, OnAnyHover};
+ 
+ struct SubWinReq {
+-  enum Kind { kCreate, kDestroy, kCursor = 2, kSave = 3 } kind;
++  enum Kind { kCreate, kDestroy, kCursor = 2, kSave = 3, kProject = 4 } kind;
+   int id;
+   int w, h;
+   std::string title;
+@@ -1049,6 +1058,141 @@ static bool take_cursor_request(SubWinReq &req)
+     return true;
+ }
+ 
++// Explicit project-directory grants only. UI publishes one complete snapshot.
++// Do not mutate the process environment while Python and renderer threads run.
++struct JZProjectFolder {
++    std::string path;
++    dev_t device{};
++    ino_t inode{};
++    bool lost = false;
++};
++static std::mutex g_project_lock;
++static JZProjectFolder g_project;
++static int g_folder_event = 0;
++static int next_folder_event()
++{
++    return (std::abs(g_folder_event) % 1000000000) + 1;
++}
++
++// Use the exact Ability filesDir that successfully prepared this runtime.
++// Creation is restricted to one child of the verified, app-owned directory.
++static int host_internal_project(char *out, size_t capacity)
++{
++    std::string dir;
++    {
++        std::lock_guard<std::mutex> lock(g_config_lock);
++        if (!g_datafiles_ready.load()) return 0;
++        dir = g_files_dir;
++    }
++    if (dir.size() < 12 || dir.compare(0, 14, "/data/storage/") != 0 ||
++        dir.compare(dir.size() - 6, 6, "/files") != 0) return 0;
++    const std::string name = dir + "/BlenderProjects/";
++    if (name.size() + 1 > capacity) return -1;
++    int fd = open(dir.c_str(), O_DIRECTORY | O_RDONLY | O_CLOEXEC | O_NOFOLLOW);
++    if (fd < 0) { LOGE("JZFILE104 root open code=%{public}d", errno); return 0; }
++    struct stat st{};
++    const bool ok = fstat(fd, &st) == 0 && S_ISDIR(st.st_mode) && st.st_uid == geteuid() &&
++        (mkdirat(fd, "BlenderProjects", 0700) == 0 || errno == EEXIST) &&
++        fstatat(fd, "BlenderProjects", &st, AT_SYMLINK_NOFOLLOW) == 0 &&
++        S_ISDIR(st.st_mode) && st.st_uid == geteuid() && access(name.c_str(), R_OK | W_OK | X_OK) == 0;
++    const int code = errno;
++    close(fd);
++    if (!ok) { LOGE("JZFILE104 internal check code=%{public}d", code); return 0; }
++    memcpy(out, name.c_str(), name.size()+1);
++    return 1;
++}
++
++static bool jz_project_stat(const std::string &path, struct stat &info)
++{
++    return !path.empty() && path.size() <= 700 &&
++           path.compare(0, 9, "/storage/") == 0 && path.back() != '/' &&
++           path.find("//") == std::string::npos && path.find("/./") == std::string::npos &&
++           path.find("/../") == std::string::npos &&
++           path.compare(path.length() - 2, 2, "/.") != 0 &&
++           path.compare(path.length() - 3, 3, "/..") != 0 &&
++           path.find_first_of("\\\n\r") == std::string::npos &&
++           lstat(path.c_str(), &info) == 0 && S_ISDIR(info.st_mode) &&
++           access(path.c_str(), R_OK | W_OK) == 0;
++}
++
++static int host_project_folder(int action, char *out, size_t cap)
++{
++    if (action == 1 || action == 2) {
++        return enqueue_request(new SubWinReq{SubWinReq::kProject, 0, action, 0, ""}) ? 1 : 0;
++    }
++    if (action == 3) {
++        std::lock_guard<std::mutex> lock(g_project_lock);
++        return g_folder_event;
++    }
++    if ((action != 0 && action != 4) || !out || cap == 0) return -1;
++    JZProjectFolder snapshot;
++    {
++        std::lock_guard<std::mutex> lock(g_project_lock);
++        snapshot = g_project;
++    }
++    if (snapshot.lost) return -1;
++    if (snapshot.path.empty()) return action == 4 ? host_internal_project(out, cap) : 0;
++    struct stat st{};
++    const auto n = snapshot.path.size();
++    if (n + 2 > cap || !jz_project_stat(snapshot.path, st) ||
++        st.st_dev != snapshot.device || st.st_ino != snapshot.inode) {
++        LOGE("JZFILE104 root unavailable");
++        return -1;
++    }
++    memcpy(out, snapshot.path.data(), n);
++    out[n] = '/';
++    out[n + 1] = '\0';
++    return 1;
++}
++
++static napi_value PublishProjectFolder(napi_env env, napi_callback_info info)
++{
++    napi_value argv[1]{}, result = nullptr;
++    size_t argc = 1, len = 0, copied = 0;
++    if (napi_get_cb_info(env, info, &argc, argv, nullptr, nullptr) != napi_ok ||
++        argc != 1 || napi_get_value_string_utf8(env, argv[0], nullptr, 0, &len) != napi_ok ||
++        len > 700) {
++        napi_get_boolean(env, false, &result);
++        return result;
++    }
++    std::string path(len + 1, '\0');
++    if (napi_get_value_string_utf8(env, argv[0], path.data(), path.size(), &copied) != napi_ok ||
++        copied != len || strlen(path.c_str()) != len) {
++        napi_get_boolean(env, false, &result);
++        return result;
++    }
++    path.resize(len);
++    if (path == "-") {
++        std::lock_guard<std::mutex> lock(g_project_lock);
++        g_folder_event = -next_folder_event();
++        napi_get_boolean(env, true, &result);
++        return result;
++    }
++    JZProjectFolder next;
++    bool ok = true;
++    if (path == "!") {
++        next.lost = true;
++    }
++    else if (!path.empty()) {
++        struct stat st{};
++        ok = jz_project_stat(path, st);
++        if (ok) {
++            next.path = path;
++            next.device = st.st_dev;
++            next.inode = st.st_ino;
++        }
++    }
++    if (ok) {
++        std::lock_guard<std::mutex> lock(g_project_lock);
++        g_project = next;
++        g_folder_event = next.lost ? -next_folder_event() : next_folder_event();
++    }
++    LOGI("JZFILE104 publish=%{public}d", ok ? (next.lost ? -1 : (next.path.empty() ? 0 : 1)) : -2);
++    napi_get_boolean(env, ok, &result);
++    return result;
++}
++
++
+ static bool host_request_document(const char *name, const char *folder)
+ {
+     if (!name || !folder) return false;
+@@ -1094,6 +1238,7 @@ static void try_install_subwindow_hooks(const char * /*from*/)
+         if (!g_tsfn) return;
+     }
+     g_blender2.SetSubWindowHooks(host_request_create, host_request_destroy);
++    if (g_blender2.SetProjectHook) g_blender2.SetProjectHook(host_project_folder);
+     if (g_blender2.SetDocumentHook) g_blender2.SetDocumentHook(host_request_document);
+     if (g_blender2.SetWindowCursorHook) g_blender2.SetWindowCursorHook(host_window_cursor);
+     g_hooks_installed = true;
+@@ -1138,6 +1283,7 @@ EXTERN_C_START
+ static napi_value NapiInit(napi_env env, napi_value exports)
+ {
+   napi_property_descriptor desc[] = {
++    { "publishProjectFolder", nullptr, PublishProjectFolder, nullptr, nullptr, nullptr, napi_default, nullptr },
+     { "prepareRuntime",         nullptr, PrepareRuntime,          nullptr, nullptr, nullptr, napi_default, nullptr },
+     { "getStartupError",        nullptr, StartupError,            nullptr, nullptr, nullptr, napi_default, nullptr },
+     { "sendKeyEvent",           nullptr, SendKeyEvent,            nullptr, nullptr, nullptr, napi_default, nullptr },
+diff --git old/app/entry/src/main/cpp/types/libentry/Index.d.ts new/app/entry/src/main/cpp/types/libentry/Index.d.ts
+index 6254f14..408196c 100644
+--- old/app/entry/src/main/cpp/types/libentry/Index.d.ts
++++ new/app/entry/src/main/cpp/types/libentry/Index.d.ts
+@@ -23,3 +23,5 @@ export const setWindowDpi: (windowId: number, ticket: number, dpi: number) => vo
+ export const refreshWindowDpi: (windowId: number) => void;
+ export const releaseWindowInput: (windowId: number) => void;
+ export const reportSubWindowFailure: (windowId: number) => void;
++
++export const publishProjectFolder: (path: string) => boolean;
+diff --git old/app/entry/src/main/ets/entryability/EntryAbility.ets new/app/entry/src/main/ets/entryability/EntryAbility.ets
+index a7e7845..253505c 100644
+--- old/app/entry/src/main/ets/entryability/EntryAbility.ets
++++ new/app/entry/src/main/ets/entryability/EntryAbility.ets
+@@ -7,6 +7,7 @@ import { window } from '@kit.ArkUI';
+ import fs from '@ohos.file.fs';
+ import { resourceManager } from '@kit.LocalizationKit';
+ import SubWindowHost from './SubWindowHost';
++import ProjectFolder104 from './ProjectFolder104';
+ 
+ import buffer from '@ohos.buffer';
+ import { runtimePaths, validEmpty } from './RuntimePaths0315';
+@@ -267,6 +268,7 @@ export default class EntryAbility extends UIAbility {
+   static datafilesReady: boolean = false;
+   static preparationFailed: boolean = false;
+   static filesDir: string = '';
++  static projects: ProjectFolder104 = new ProjectFolder104();
+   private static preparing: boolean = false;
+   static subWindows: SubWindowHost | undefined = undefined;
+   private stageHost: SubWindowHost | undefined = undefined;
+@@ -327,6 +329,7 @@ export default class EntryAbility extends UIAbility {
+ 
+   private async prepareRuntimeDatafiles(): Promise<void> {
+     await prepareFiles(this.context.resourceManager, this.context.filesDir);
++    await EntryAbility.projects.restore(this.context);
+   }
+ 
+   onWindowStageDestroy(): void { this.releaseStage(); }
+diff --git new/app/entry/src/main/ets/entryability/ProjectFolder104.ets new/app/entry/src/main/ets/entryability/ProjectFolder104.ets
+new file mode 100644
+index 0000000..0913693
+--- /dev/null
++++ new/app/entry/src/main/ets/entryability/ProjectFolder104.ets
+@@ -0,0 +1,199 @@
++// SPDX-License-Identifier: GPL-3.0-or-later
++import { common } from '@kit.AbilityKit';
++import { BusinessError } from '@kit.BasicServicesKit';
++import { hilog } from '@kit.PerformanceAnalysisKit';
++import preferences from '@ohos.data.preferences';
++import fs from '@ohos.file.fs';
++import fileUri from '@ohos.file.fileuri';
++import fileShare from '@ohos.fileshare';
++import picker from '@ohos.file.picker';
++
++const TAG: string = 'JZFILE104';
++const KEY: string = 'chosen_folder';
++const UNAVAILABLE: string = '!';
++const LOST: string = '项目文件夹未能恢复，请在“文件”菜单重新选择，或切换至应用内项目';
++const INVALID: string = '请选择可读写的本机项目文件夹';
++const SAVE_FAILED: string = '未能记住新位置，原有设置不变';
++
++function issue(stage: string, error: BusinessError): void {
++  hilog.warn(0, TAG, 'JZFILE104 stage=%{public}s code=%{public}d', stage, error.code ?? -1);
++}
++
++function policy(uri: string): fileShare.PolicyInfo[] {
++  return [{uri: uri, operationMode: fileShare.OperationMode.READ_MODE | fileShare.OperationMode.WRITE_MODE}];
++}
++
++// Exact directory URIs issued by the picker only. Never infer a parent from a file.
++export function projectPath(uri: string): string {
++  if (!uri.startsWith('file://docs/storage/') || /[?#]/.test(uri) || uri.length > 2200) return '';
++  try {
++    const item = new fileUri.FileUri(uri);
++    if (item.isRemoteUri()) return '';
++    const parts = uri.substring('file://docs/'.length).split('/');
++    if (parts.length < 3) return '';
++    let path: string = '';
++    for (const part of parts) {
++      const name = decodeURIComponent(part);
++      if (!name || name === '.' || name === '..' || /[\\/\x00-\x1f\x7f]/.test(name)) return '';
++      path += '/' + name;
++    }
++    const bytes = encodeURIComponent(path).replace(/%[a-f0-9]{2}/ig, 'x').length;
++    return bytes <= 700 && path === item.path ? path : '';
++  } catch (error) {
++    return '';
++  }
++}
++
++async function usable(path: string): Promise<boolean> {
++  if (!path) return false;
++  try {
++    const entry = await fs.lstat(path);
++    return entry.isDirectory() && !entry.isSymbolicLink();
++  } catch (error) {
++    issue('stat', error as BusinessError);
++    return false;
++  }
++}
++
++async function release(uri: string): Promise<boolean> {
++  if (!uri || !projectPath(uri) || !canIUse('SystemCapability.FileManagement.AppFileService.FolderAuthorization')) return true;
++  try {
++    if ((await fileShare.checkPersistentPermission(policy(uri)))[0]) {
++      await fileShare.revokePermission(policy(uri));
++    }
++    return true;
++  } catch (error) {
++    issue('revoke', error as BusinessError);
++    return false;
++  }
++}
++
++export default class ProjectFolder104 {
++  private store: preferences.Preferences | undefined = undefined;
++  private uri: string = '';
++  private folder: string = '';
++  private busy: boolean = false;
++  private warned: boolean = false;
++
++  async restore(context: common.UIAbilityContext): Promise<void> {
++    try {
++      this.store = await preferences.getPreferences(context, 'jinzhao_work_folder_104');
++      this.uri = this.store.getSync(KEY, '') as string;
++      if (!this.uri) return;
++      this.folder = UNAVAILABLE;
++      const path = projectPath(this.uri);
++      if (!path || !canIUse('SystemCapability.FileManagement.AppFileService.FolderAuthorization')) return;
++      const grant = policy(this.uri);
++      if (!(await fileShare.checkPersistentPermission(grant))[0]) return;
++      await fileShare.activatePermission(grant);
++      if (await usable(path)) this.folder = path;
++    } catch (error) {
++      issue('restore', error as BusinessError);
++      if (this.uri) this.folder = UNAVAILABLE;
++    }
++  }
++
++  publishInitial(publish: (path: string) => boolean): string {
++    if (!publish(this.folder)) {
++      this.folder = UNAVAILABLE;
++      publish(UNAVAILABLE);
++    }
++    if (this.folder === UNAVAILABLE && !this.warned) {
++      this.warned = true;
++      return LOST;
++    }
++    return '';
++  }
++
++  private async remember(uri: string): Promise<boolean> {
++    const store = this.store;
++    if (!store) return false;
++    try {
++      store.putSync(KEY, uri);
++      await store.flush();
++      return true;
++    } catch (error) {
++      issue('remember', error as BusinessError);
++      try {
++        store.putSync(KEY, this.uri);
++        await store.flush();
++      } catch (rollback) {
++        issue('rollback', rollback as BusinessError);
++      }
++      return false;
++    }
++  }
++
++  async change(context: common.UIAbilityContext, action: number, active: () => boolean,
++               publish: (path: string) => boolean): Promise<string> {
++    if (!active() || this.busy || (action !== 1 && action !== 2)) return '';
++    this.busy = true;
++    const old = this.uri;
++    try {
++      if (action === 2) {
++        if (old && !(await this.remember(''))) return SAVE_FAILED;
++        this.uri = '';
++        this.folder = '';
++        if (!publish('')) return LOST;
++        const revoked = await release(old);
++        return revoked ? '已切换至应用内项目，已有文件未移动' : '已切回应用内，旧目录授权未能移除，请在系统设置中检查';
++      }
++      if (!canIUse('SystemCapability.FileManagement.UserFileService.FolderSelection')) {
++        return '当前系统不支持选择文件夹，仍可使用应用内项目';
++      }
++      const options = new picker.DocumentSelectOptions();
++      options.selectMode = picker.DocumentSelectMode.FOLDER;
++      options.maxSelectNumber = 1;
++      const selected = await new picker.DocumentViewPicker(context).select(options);
++      if (!active() || selected.length === 0) return '';
++      if (selected.length !== 1) return INVALID;
++      const uri = selected[0].replace(/\/$/, '');
++      const path = projectPath(uri);
++      if (!path || !(await usable(path))) return INVALID;
++      if (!active()) return '';
++      let durable = false;
++      let newlyPersisted = false;
++      if (this.store && canIUse('SystemCapability.FileManagement.AppFileService.FolderAuthorization')) {
++        const grant = policy(uri);
++        try {
++          const before = (await fileShare.checkPersistentPermission(grant))[0];
++          if (!before) {
++            await fileShare.persistPermission(grant);
++            newlyPersisted = true;
++          }
++          await fileShare.activatePermission(grant);
++          durable = (await fileShare.checkPersistentPermission(grant))[0] === true;
++        } catch (error) {
++          issue('persist', error as BusinessError);
++        }
++      }
++      if (!active() || (!durable && !!old)) {
++        if (newlyPersisted && old !== uri) await release(uri);
++        return active() ? '新文件夹未获长期读写授权，保留原设置' : '';
++      }
++      if (durable && !(await this.remember(uri))) {
++        if (newlyPersisted && old !== uri) await release(uri);
++        return SAVE_FAILED;
++      }
++      if (!active() || !publish(path)) {
++        if (durable) await this.remember(old);
++        if (newlyPersisted && old !== uri) await release(uri);
++        return active() ? INVALID : '';
++      }
++      this.uri = durable ? uri : '';
++      this.folder = path;
++      this.warned = false;
++      if (!durable) {
++        if (newlyPersisted) await release(uri);
++        return '已选项目文件夹，系统仅允许本次使用，请在重启后重新选择';
++      }
++      if (old && old !== uri && !(await release(old))) return '项目文件夹已更新，旧目录授权未能移除';
++      return '已设置项目文件夹，可直接使用“保存”“另存为”和“打开”';
++    } catch (error) {
++      issue('select', error as BusinessError);
++      return '未更改项目文件夹，请检查本机目录授权';
++    } finally {
++      this.busy = false;
++    }
++  }
++}
+diff --git old/app/entry/src/main/ets/pages/Index.ets new/app/entry/src/main/ets/pages/Index.ets
+index 68eb644..fca78af 100644
+--- old/app/entry/src/main/ets/pages/Index.ets
++++ new/app/entry/src/main/ets/pages/Index.ets
+@@ -54,6 +54,35 @@ struct Index {
+     }
+   }
+ 
++  private async projectFolder(action: number): Promise<void> {
++    const life = this.lifetime;
++    if (!life?.active || this.pickerActive || this.phase !== SplashPhase.Done) {
++      engineNapi.publishProjectFolder('-');
++      return;
++    }
++    let changed: boolean = false;
++    this.pickerActive = true;
++    try {
++      engineNapi.releaseWindowInput(0);
++      const ui = this.getUIContext();
++      const context = ui.getHostContext() as common.UIAbilityContext;
++      const message = await EntryAbility.projects.change(context, action, (): boolean => life.active,
++        (path: string): boolean => {
++          changed = engineNapi.publishProjectFolder(path);
++          return changed;
++        });
++      if (message && life.active) ui.getPromptAction().showToast({message: message, duration: 4500});
++    } catch (error) {
++      if (life.active) {
++        try { this.getUIContext().getPromptAction().showToast({message: '无法选择项目文件夹'}); }
++        catch (toastError) { hilog.warn(DOMAIN, TAG, 'JZFILE104 toast unavailable'); }
++      }
++    } finally {
++      this.pickerActive = false;
++      if (!changed) engineNapi.publishProjectFolder('-');
++    }
++  }
++
+   private async chooseDocument(): Promise<void> {
+     const life = this.lifetime;
+     if (!life?.active || this.pickerActive) return;
+@@ -92,6 +121,12 @@ struct Index {
+       const host = EntryAbility.subWindows;
+       engineNapi.registerSubWindowCallback(
+         (kind: number, id: number, w: number, h: number, title: string) => {
++          if (kind === 4) {
++            if (lifetime.active && host === EntryAbility.subWindows && id === 0 && (w === 1 || w === 2)) {
++              this.projectFolder(w);
++            }
++            return;
++          }
+           if (kind === 3) {
+             if (!lifetime.active || host !== EntryAbility.subWindows || id !== 0) return;
+             const parts = title.split('\n');
+@@ -148,6 +183,12 @@ struct Index {
+           return;
+         }
+         if (!this.datafilesNotified && EntryAbility.datafilesReady) {
++          const hint = EntryAbility.projects.publishInitial(
++            (path: string): boolean => engineNapi.publishProjectFolder(path));
++          if (hint) {
++            try { this.getUIContext().getPromptAction().showToast({message: hint, duration: 5000}); }
++            catch (error) { hilog.warn(DOMAIN, TAG, 'JZFILE104 hint unavailable'); }
++          }
+           const problem: string = engineNapi.prepareRuntime(EntryAbility.filesDir);
+           if (problem.length > 0) {
+             hilog.error(DOMAIN, TAG, 'Resource check failed: %{private}s', problem);
+diff --git old/app/entry/src/main/module.json5 new/app/entry/src/main/module.json5
+index b9d76d0..3feb71d 100644
+--- old/app/entry/src/main/module.json5
++++ new/app/entry/src/main/module.json5
+@@ -9,6 +9,9 @@
+       "tablet",
+       "2in1"
+     ],
++    "requestPermissions": [
++      { "name": "ohos.permission.FILE_ACCESS_PERSIST" }
++    ],
+     "deliveryWithInstall": true,
+     "installationFree": false,
+     "pages": "$profile:main_pages",
+diff --git old/app/entry/src/main/resources/rawfile/blender/scripts/startup/bl_ui/space_filebrowser.py new/app/entry/src/main/resources/rawfile/blender/scripts/startup/bl_ui/space_filebrowser.py
+index c19f889..922adc5 100644
+--- old/app/entry/src/main/resources/rawfile/blender/scripts/startup/bl_ui/space_filebrowser.py
++++ new/app/entry/src/main/resources/rawfile/blender/scripts/startup/bl_ui/space_filebrowser.py
+@@ -233,6 +233,8 @@ class FILEBROWSER_PT_bookmarks_volumes(Panel):
+ 
+     @classmethod
+     def poll(cls, context):
++        if hasattr(bpy.types, "WM_OT_jz_project_folder"):
++            return False
+         return panel_poll_is_upper_region(context.region) and not panel_poll_is_asset_browsing(context)
+ 
+     def draw(self, context):
+@@ -256,7 +258,7 @@ class FILEBROWSER_PT_bookmarks_system(Panel):
+     @classmethod
+     def poll(cls, context):
+         return (
+-            context.preferences.filepaths.show_system_bookmarks and
++            (context.preferences.filepaths.show_system_bookmarks or hasattr(bpy.types, "WM_OT_jz_project_folder")) and
+             panel_poll_is_upper_region(context.region) and
+             not panel_poll_is_asset_browsing(context)
+         )
+@@ -265,6 +267,20 @@ class FILEBROWSER_PT_bookmarks_system(Panel):
+         layout = self.layout
+         space = context.space_data
+ 
++        if hasattr(bpy.types, "WM_OT_jz_project_folder"):
++            import _bpy
++            folder = _bpy._ohos_project_folder(0)
++            col = layout.column(align=True)
++            col.operator_context = 'INVOKE_DEFAULT'
++            col.operator("wm.jz_project_folder", text="应用内项目", icon='HOME').action = 'LOCAL'
++            if folder:
++                col.operator("wm.jz_project_folder", text="本机项目", icon='FILE_FOLDER').action = 'ROOT'
++            elif folder is None:
++                col.label(text="请重新授权", icon='ERROR')
++            col.operator("wm.jz_project_folder", text="选择本机文件夹…", icon='FILEBROWSER').action = 'CHOOSE'
++            col.separator()
++            col.operator("wm.jz_new_folder", text="新建文件夹", icon='NEWFOLDER')
++            return
+         if space.system_bookmarks:
+             row = layout.row()
+             row.template_list(
+@@ -453,8 +469,13 @@ class FILEBROWSER_PT_directory_path(Panel):
+         subsubrow.operator("file.refresh", text="", icon='FILE_REFRESH')
+ 
+         subsubrow = subrow.row()
+-        subsubrow.operator_context = 'EXEC_DEFAULT'
+-        subsubrow.operator("file.directory_new", icon='NEWFOLDER', text="")
++        if hasattr(bpy.types, "WM_OT_jz_new_folder"):
++            subsubrow.operator_context = 'INVOKE_DEFAULT'
++            subsubrow.operator("wm.jz_new_folder", icon='NEWFOLDER', text="")
++            subsubrow.operator("wm.jz_project_folder", icon='FILE_FOLDER', text="选位置…").action = 'CHOOSE'
++        else:
++            subsubrow.operator_context = 'EXEC_DEFAULT'
++            subsubrow.operator("file.directory_new", icon='NEWFOLDER', text="")
+ 
+         subrow.template_file_select_path(params)
+ 
+@@ -566,7 +587,11 @@ class FILEBROWSER_MT_context_menu(FileBrowserMenu, Menu):
+ 
+         sub = layout.row()
+         sub.operator_context = 'EXEC_DEFAULT'
+-        sub.operator("file.directory_new", text="New Folder")
++        if hasattr(bpy.types, "WM_OT_jz_new_folder"):
++            sub.operator_context = 'INVOKE_DEFAULT'
++            sub.operator("wm.jz_new_folder", text="新建文件夹")
++        else:
++            sub.operator("file.directory_new", text="New Folder")
+         layout.operator("file.bookmark_add", text="Add Bookmark")
+ 
+         layout.separator()
+diff --git old/app/entry/src/main/resources/rawfile/blender/scripts/startup/bl_ui/space_topbar.py new/app/entry/src/main/resources/rawfile/blender/scripts/startup/bl_ui/space_topbar.py
+index 1f30fc3..27def26 100644
+--- old/app/entry/src/main/resources/rawfile/blender/scripts/startup/bl_ui/space_topbar.py
++++ new/app/entry/src/main/resources/rawfile/blender/scripts/startup/bl_ui/space_topbar.py
+@@ -169,10 +169,6 @@ class TOPBAR_MT_file(Menu):
+ 
+         layout.separator()
+ 
+-        if hasattr(bpy.types, "WM_OT_jinzhao_export_blend"):
+-            layout.operator_context = 'INVOKE_AREA'
+-            layout.operator("wm.jinzhao_export_blend", text="另存副本到鸿蒙文件…", icon='FILE_FOLDER')
+-
+         layout.operator_context = 'EXEC_AREA' if context.blend_data.is_saved else 'INVOKE_AREA'
+         layout.operator("wm.save_mainfile", text="Save", icon='FILE_TICK')
+ 
+@@ -186,6 +182,16 @@ class TOPBAR_MT_file(Menu):
+         sub.operator_context = 'EXEC_AREA'
+         sub.operator("wm.save_mainfile", text="Save Incremental").incremental = True
+ 
++        if hasattr(bpy.types, "WM_OT_jz_project_folder"):
++            layout.separator()
++            layout.operator_context = 'INVOKE_AREA'
++            layout.operator("wm.jz_project_folder", text="选择项目文件夹…", icon='FILE_FOLDER').action = 'CHOOSE'
++            layout.operator("wm.jz_project_folder", text="切回应用内项目", icon='HOME').action = 'CLEAR'
++
++        if hasattr(bpy.types, "WM_OT_jinzhao_export_blend"):
++            layout.operator_context = 'INVOKE_AREA'
++            layout.operator("wm.jinzhao_export_blend", text="另存副本到鸿蒙文件…", icon='FILE_FOLDER')
++
+         layout.separator()
+ 
+         layout.operator_context = 'INVOKE_AREA'
+diff --git old/app/entry/src/main/resources/rawfile/blender/scripts/startup/zz_ohos_workspace.py new/app/entry/src/main/resources/rawfile/blender/scripts/startup/zz_ohos_workspace.py
+index 7047d3b..d038fa5 100644
+--- old/app/entry/src/main/resources/rawfile/blender/scripts/startup/zz_ohos_workspace.py
++++ new/app/entry/src/main/resources/rawfile/blender/scripts/startup/zz_ohos_workspace.py
+@@ -112,6 +112,186 @@ class WM_OT_jinzhao_export_blend(bpy.types.Operator):
+         return {'FINISHED'}
+ 
+ 
++def _show_folder(context, path):
++    if not path or not os.path.isdir(path):
++        raise ValueError("directory unavailable")
++    folder = os.fsencode(os.path.join(path, ""))
++    if len(folder) >= 768:
++        raise ValueError("directory too long")
++    params = context.space_data.params
++    params.directory = folder
++    if params.directory.rstrip(b"/") != folder.rstrip(b"/"):
++        raise ValueError("directory not accepted")
++    if bpy.ops.file.refresh.poll():
++        bpy.ops.file.refresh()
++    context.area.tag_redraw()
++
++
++def _watch_picker(context, serial):
++    # Capture numeric identities only, never retain RNA objects after a window closes.
++    if not context.area or context.area.type != 'FILE_BROWSER':
++        return
++    import _bpy
++    import time
++    win_id = context.window.as_pointer()
++    area_id = context.area.as_pointer()
++    params = context.space_data.params
++    if not params:
++        return
++    params_id = params.as_pointer()
++    directory = params.directory
++    limit = time.monotonic() + 180
++
++    def finish():
++        try:
++            if time.monotonic() >= limit:
++                return None
++            current = _bpy._ohos_project_folder(3)
++            if current == serial:
++                return .20
++            if current <= 0:
++                return None
++            folder = _bpy._ohos_project_folder(0)
++            if not folder:
++                return None
++            for win in bpy.context.window_manager.windows:
++                if win.as_pointer() != win_id:
++                    continue
++                for area in win.screen.areas:
++                    if area.as_pointer() != area_id or area.type != 'FILE_BROWSER':
++                        continue
++                    space = area.spaces.active
++                    if (space.browse_mode != 'FILES' or not space.params or
++                            space.params.as_pointer() != params_id or space.params.directory != directory):
++                        return None
++                    region = next((r for r in area.regions if r.type == 'WINDOW'), None)
++                    if region:
++                        with bpy.context.temp_override(window=win, area=area, region=region):
++                            _show_folder(bpy.context, folder)
++                    return None
++        except (ReferenceError, RuntimeError, ValueError, OSError, AttributeError, TypeError):
++            print("JZFILE104 folder refresh skipped", flush=True)
++        return None
++    bpy.app.timers.register(finish, first_interval=.20)
++
++
++def _make_directory(parent, name, roots):
++    if (not name or name.strip() != name or name.startswith('.') or name.endswith('.') or
++            len(os.fsencode(name)) > 200 or
++            re.search(r'[\\/:*?"<>|\x00-\x1f\x7f-\x9f\u200b-\u200f\u202a-\u202e\u2060-\u206f\ufeff]', name)):
++        raise ValueError("请输入一个有效的文件夹名，不要输入路径")
++    if not parent or not os.path.isabs(parent):
++        raise ValueError("请先选择项目文件夹")
++    parent = os.path.normpath(parent)
++    dest = os.path.join(parent, name)
++    if len(os.fsencode(dest)) >= 767:
++        raise ValueError("当前路径过长，请选择更短的文件夹名")
++    for base in roots:
++        if not base or not os.path.isabs(base):
++            continue
++        base = os.path.normpath(base)
++        if os.path.commonpath((base, parent)) != base:
++            continue
++        flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | getattr(os, "O_CLOEXEC", 0)
++        fd = os.open(base, flags)
++        try:
++            rel = os.path.relpath(parent, base)
++            if rel != ".":
++                for part in rel.split(os.sep):
++                    nxt = os.open(part, flags, dir_fd=fd)
++                    os.close(fd)
++                    fd = nxt
++            os.mkdir(name, mode=0o700, dir_fd=fd)
++        finally:
++            os.close(fd)
++        return dest
++    raise ValueError("请先在左侧选择应用内项目或授权本机文件夹")
++
++
++class WM_OT_jz_new_folder(bpy.types.Operator):
++    bl_idname = "wm.jz_new_folder"
++    bl_label = "新建文件夹"
++    bl_description = "在当前项目目录中新建文件夹并进入"
++    name: bpy.props.StringProperty(name="文件夹名", default="", options={'SKIP_SAVE'})
++    original: bpy.props.StringProperty(options={'HIDDEN','SKIP_SAVE'})
++
++    def invoke(self, context, event):
++        self.original = os.fsdecode(context.space_data.params.directory)
++        self.name = ""
++        return context.window_manager.invoke_props_dialog(self, width=330, confirm_text="创建并进入")
++
++    def execute(self, context):
++        import _bpy
++        if not self.original or os.fsdecode(context.space_data.params.directory) != self.original:
++            self.report({'ERROR'}, "所在文件夹已变更，请重试")
++            return {'CANCELLED'}
++        try:
++            root = _bpy._ohos_project_folder(0)
++            dest = _make_directory(self.original, self.name, (modeling.projects(), root))
++        except FileExistsError:
++            self.report({'ERROR'}, "已存在同名文件或文件夹，请换一个名称")
++            return {'CANCELLED'}
++        except ValueError as error:
++            self.report({'ERROR'}, str(error))
++            return {'CANCELLED'}
++        except (OSError, NotImplementedError, AttributeError, TypeError) as error:
++            self.report({'ERROR'}, "不能在此目录新建文件夹，请检查授权。错误码 %s" % getattr(error, 'errno', 'IO'))
++            return {'CANCELLED'}
++        try:
++            _show_folder(context, dest)
++        except (OSError, ValueError, RuntimeError, TypeError):
++            self.report({'WARNING'}, "文件夹已创建，请刷新当前目录")
++        return {'FINISHED'}
++
++
++class WM_OT_jz_project_folder(bpy.types.Operator):
++    bl_idname = "wm.jz_project_folder"
++    bl_label = "项目文件夹"
++    bl_description = "授权本机项目目录。普通保存、另存为和打开均使用软件内的文件浏览器"
++
++    action: bpy.props.EnumProperty(
++        name="操作", options={'SKIP_SAVE'}, default='CHOOSE',
++        items=(('CHOOSE', "选择项目文件夹", "选择并记住可读写的本机文件夹"),
++               ('CLEAR', "切回应用内项目", "移除之前记住的文件夹授权，不移动已有文件"),
++               ('ROOT', "项目文件夹", "进入已选择的本机目录"),
++               ('LOCAL', "应用内项目", "进入今朝3D的应用内项目目录")))
++
++    def invoke(self, context, event):
++        if self.action == 'CLEAR':
++            return context.window_manager.invoke_confirm(
++                self, event, title="切回应用内项目？",
++                message="不移动已有文件。切换前请先保存当前工程，以免原目录授权失效。",
++                confirm_text="切回应用内")
++        return self.execute(context)
++
++    def execute(self, context):
++        import _bpy
++        if self.action in {'CHOOSE', 'CLEAR'}:
++            serial = _bpy._ohos_project_folder(3)
++            if _bpy._ohos_project_folder(1 if self.action == 'CHOOSE' else 2):
++                if self.action == 'CHOOSE':
++                    _watch_picker(context, serial)
++                return {'FINISHED'}
++            self.report({'ERROR'}, "主窗口尚未就绪，请稍后再试")
++            return {'CANCELLED'}
++        space = context.space_data
++        if not space or space.type != 'FILE_BROWSER' or space.browse_mode != 'FILES' or not space.params:
++            return {'CANCELLED'}
++        try:
++            path = modeling.projects() if self.action == 'LOCAL' else _bpy._ohos_project_folder(0)
++            if not path:
++                self.report({'WARNING'}, "请回主窗口，使用“文件 → 选择项目文件夹…”")
++                return {'CANCELLED'}
++            if not os.path.isdir(path):
++                self.report({'WARNING'}, "项目目录不可用，请重新选择文件夹")
++                return {'CANCELLED'}
++            _show_folder(context, path)
++            return {'FINISHED'}
++        except (OSError, RuntimeError, ValueError, TypeError):
++            self.report({'ERROR'}, "无法进入所选文件夹，未保存任何文件")
++            return {'CANCELLED'}
++
++
+ def _menu(self, context):
+     self.layout.separator()
+     self.layout.operator("wm.ohos_save_blend", text="保存今朝3D工作区副本")
+@@ -129,6 +309,11 @@ def register():
+         for cls in (WM_OT_ohos_save_blend, WM_OT_ohos_open_blend, WM_OT_jinzhao_export_blend):
+             bpy.utils.register_class(cls)
+             _added.append(cls)
++        import _bpy
++        if hasattr(_bpy, "_ohos_project_folder"):
++            for cls in (WM_OT_jz_project_folder, WM_OT_jz_new_folder):
++                bpy.utils.register_class(cls)
++                _added.append(cls)
+         menu = getattr(bpy.types,'TOPBAR_MT_file',None)
+         if menu:
+             menu.append(_menu)
+diff --git old/engine/source/blender/python/intern/bpy.cc new/engine/source/blender/python/intern/bpy.cc
+index d2485ea..a3ca820 100644
+--- old/engine/source/blender/python/intern/bpy.cc
++++ new/engine/source/blender/python/intern/bpy.cc
+@@ -666,6 +666,48 @@ static PyObject *bpy_wm_capabilities(PyObject *self)
+ #ifdef __OHOS__
+ /* Queue a picker request only. The picker must still authorize every destination.
+  * Never send file paths, raw Python references or user data across the queue. */
++/* The host owns the authorized directory. No picker, UI objects, or preference
++ * access on the render thread. A negative result means the grant went stale. */
++using JZProjectHook = int (*)(int, char *, size_t);
++static std::atomic<JZProjectHook> jz_project_hook{nullptr};
++extern "C" __attribute__((visibility("default"))) void Blender_SetProjectHook(JZProjectHook hook);
++extern "C" __attribute__((visibility("default"))) void Blender_SetProjectHook(JZProjectHook hook)
++{
++  jz_project_hook.store(hook, std::memory_order_release);
++}
++extern "C" __attribute__((visibility("hidden"))) int JZ_project_folder_path(char *, size_t);
++extern "C" int JZ_project_folder_path(char *path, size_t capacity)
++{
++  const auto hook = jz_project_hook.load(std::memory_order_acquire);
++  return hook ? hook(4, path, capacity) : 0;
++}
++static PyObject *jz_project_folder(PyObject *, PyObject *args)
++{
++  int action = 0;
++  if (!PyArg_ParseTuple(args, "i:_ohos_project_folder", &action)) {
++    return nullptr;
++  }
++  if (action == 0) {
++    char path[1024] = {};
++    const auto query = jz_project_hook.load(std::memory_order_acquire);
++    const int state = query ? query(0, path, sizeof(path)) : 0;
++    if (state < 0) {
++      Py_RETURN_NONE;
++    }
++    return PyUnicode_FromString(state > 0 ? path : "");
++  }
++  if (action == 3) {
++    const auto query = jz_project_hook.load(std::memory_order_acquire);
++    return PyLong_FromLong(query ? query(3, nullptr, 0) : 0);
++  }
++  if (action != 1 && action != 2) {
++    PyErr_SetString(PyExc_ValueError, "Unknown folder action");
++    return nullptr;
++  }
++  const auto hook = jz_project_hook.load(std::memory_order_acquire);
++  return PyBool_FromLong(hook && hook(action, nullptr, 0) > 0);
++}
++
+ using JZDocumentHook = bool (*)(const char *, const char *);
+ static std::atomic<JZDocumentHook> jz_document_hook{nullptr};
+ extern "C" __attribute__((visibility("default"))) void Blender_SetDocumentHook(JZDocumentHook hook);
+@@ -696,6 +738,7 @@ static PyObject *jz_document_copy(PyObject *, PyObject *args)
+ 
+ static PyMethodDef bpy_methods[] = {
+ #ifdef __OHOS__
++    {"_ohos_project_folder", (PyCFunction)jz_project_folder, METH_VARARGS, nullptr},
+     {"_ohos_document_copy", (PyCFunction)jz_document_copy, METH_VARARGS, nullptr},
+ #endif
+     {"script_paths", (PyCFunction)bpy_script_paths, METH_NOARGS, bpy_script_paths_doc},
+diff --git old/engine/source/blender/windowmanager/intern/wm_files.cc new/engine/source/blender/windowmanager/intern/wm_files.cc
+index 22a10ed..cb75c08 100644
+--- old/engine/source/blender/windowmanager/intern/wm_files.cc
++++ new/engine/source/blender/windowmanager/intern/wm_files.cc
+@@ -12,6 +12,10 @@
+ /* Placed up here because of crappy WINSOCK stuff. */
+ #include <cerrno>
+ #include <cstddef>
++#ifdef __OHOS__
++extern "C" int JZ_project_folder_path(char *path, size_t capacity);
++#endif
++#include <cstddef>
+ #include <cstring>
+ #include <fcntl.h> /* For open flags (#O_BINARY, #O_RDONLY). */
+ 
+@@ -3191,6 +3195,24 @@ static wmOperatorStatus wm_open_mainfile__select_file_path_exec(bContext *C, wmO
+     return OPERATOR_CANCELLED;
+   }
+ 
++#ifdef __OHOS__
++  /* External roots are supplied only after an explicit directory grant. */
++  char project[FILE_MAX] = {};
++  const int available = JZ_project_folder_path(project, sizeof(project));
++  if (available < 0) {
++    BKE_report(op->reports, RPT_ERROR, "项目文件夹不可用，请从文件菜单重新选择或切回应用内项目");
++    return OPERATOR_CANCELLED;
++  }
++  if (available > 0) {
++    blendfile_path = project;
++  }
++  else if (blendfile_path[0] == 0) {
++    if (const char *internal = BKE_appdir_folder_default()) {
++      blendfile_path = internal;
++    }
++  }
++  else
++#endif
+   /* If possible, get the name of the most recently used `.blend` file. */
+   if (G.recent_files.first) {
+     RecentFile *recent = static_cast<RecentFile *>(G.recent_files.first);
+@@ -3618,13 +3640,21 @@ void WM_OT_recover_auto_save(wmOperatorType *ot)
+  * Both #WM_OT_save_as_mainfile & #WM_OT_save_mainfile.
+  * \{ */
+ 
+-static void wm_filepath_default(const Main *bmain, char *filepath)
++static bool wm_filepath_default(const Main *bmain, char *filepath)
+ {
+   if (bmain->filepath[0] == '\0') {
+ #ifdef __OHOS__
+     /* Only a suggested name for an unsaved document. Explicit RNA paths and
+      * the path of an existing file must never be silently redirected. */
+-    if (const char *projects = BKE_appdir_folder_default()) {
++    const int available = JZ_project_folder_path(filepath, FILE_MAX);
++    if (available < 0) {
++      return false;
++    }
++    if (available == 0) {
++      const char *projects = BKE_appdir_folder_default();
++      if (!projects) {
++        return false;
++      }
+       BLI_strncpy(filepath, projects, FILE_MAX);
+     }
+ #endif
+@@ -3632,6 +3662,7 @@ static void wm_filepath_default(const Main *bmain, char *filepath)
+     SNPRINTF(filename_untitled, "%s.blend", DATA_("Untitled"));
+     BLI_path_filename_ensure(filepath, FILE_MAX, filename_untitled);
+   }
++  return true;
+ }
+ 
+ static void save_set_compress(wmOperator *op)
+@@ -3650,7 +3681,7 @@ static void save_set_compress(wmOperator *op)
+   }
+ }
+ 
+-static void save_set_filepath(bContext *C, wmOperator *op)
++static bool save_set_filepath(bContext *C, wmOperator *op)
+ {
+   Main *bmain = CTX_data_main(C);
+   PropertyRNA *prop;
+@@ -3679,9 +3710,13 @@ static void save_set_filepath(bContext *C, wmOperator *op)
+       BLI_path_extension_ensure(filepath, FILE_MAX, ".blend");
+     }
+ 
+-    wm_filepath_default(bmain, filepath);
++    if (!wm_filepath_default(bmain, filepath)) {
++      BKE_report(op->reports, RPT_ERROR, "项目文件夹不可写，请从文件菜单重新选择或切回应用内项目");
++      return false;
++    }
+     RNA_property_string_set(op->ptr, prop, filepath);
+   }
++  return true;
+ }
+ 
+ static wmOperatorStatus wm_save_as_mainfile_invoke(bContext *C,
+@@ -3690,7 +3725,9 @@ static wmOperatorStatus wm_save_as_mainfile_invoke(bContext *C,
+ {
+ 
+   save_set_compress(op);
+-  save_set_filepath(C, op);
++  if (!save_set_filepath(C, op)) {
++    return OPERATOR_CANCELLED;
++  }
+ 
+   PropertyRNA *prop = RNA_struct_find_property(op->ptr, "relative_remap");
+   if (!RNA_property_is_set(op->ptr, prop)) {
+@@ -3921,7 +3958,9 @@ static wmOperatorStatus wm_save_mainfile_invoke(bContext *C,
+   }
+ 
+   save_set_compress(op);
+-  save_set_filepath(C, op);
++  if (!save_set_filepath(C, op)) {
++    return OPERATOR_CANCELLED;
++  }
+ 
+   /* If we're saving for the first time and prefer relative paths -
+    * any existing paths will be absolute,

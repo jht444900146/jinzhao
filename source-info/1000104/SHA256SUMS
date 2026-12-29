@@ -1,0 +1,12 @@
+ba37d435d427f35d22f38057bfc3007716edeadfa3319294c92a75184985d68c  app/AppScope/app.json5
+ab0d2cd3ae6cc09975bd5978f0fde01a45013ae59d95104150d30c308ffa09d4  app/entry/src/main/cpp/napi_init.cpp
+fec4d5554a75a2c2810e4965dd51c7dab6a66c9ce218c0ef23e1fa5e881e0573  app/entry/src/main/cpp/types/libentry/Index.d.ts
+d9de3463c9da52c5d52f56a05c67b10b2c04ea4b79696728acd59aafc2d62337  app/entry/src/main/ets/entryability/EntryAbility.ets
+15919510d5da32eb46bbeabb001bc9cec6756d74dfd8e85242fc8876e0b05a1c  app/entry/src/main/ets/entryability/ProjectFolder104.ets
+792bb48e1a2ecd62bfeef8334c711ea8a1ca3fd0356f866334ec7aa31953c7dc  app/entry/src/main/ets/pages/Index.ets
+9650ccaf67c074b67a6c39efbeacf304eae47b285bac435b21a4b5b6c806a26a  app/entry/src/main/module.json5
+66cca20106f464b887da82e7b7cdf7d3512e4a4a5e46753f1df80ee91a6e5bed  app/entry/src/main/resources/rawfile/blender/scripts/startup/bl_ui/space_filebrowser.py
+5365eeeafceba1c1d6556e2484bf2db345ffceebbcab53fe17d20d5a46eb0eec  app/entry/src/main/resources/rawfile/blender/scripts/startup/bl_ui/space_topbar.py
+73f50ae57f1cf08ba12f48c4f68fdfd15c5f83b260cf5a0967515396381e48c7  app/entry/src/main/resources/rawfile/blender/scripts/startup/zz_ohos_workspace.py
+b1598ca948f85727f2101cc0ea94e4f60386520b8118c2a9d66d12c721ce942d  engine/source/blender/python/intern/bpy.cc
+b0b96cb4761fba43743c248397e717c37b59eb8f90fedae6ae2c505cb930a126  engine/source/blender/windowmanager/intern/wm_files.cc
